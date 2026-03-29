@@ -1,0 +1,151 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ticket-intake",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -352,
+        -48
+      ],
+      "id": "42e85d26-4490-4193-ab30-f2f231b074ba",
+      "name": "Webhook",
+      "webhookId": "REDACTED_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_OPENROUTER_API_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"openrouter/free\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are an enterprise ticket triage assistant. Return only valid JSON with these keys: intent, sentiment, urgency, summary, escalation_required. intent should be a short label. sentiment must be one of: positive, neutral, negative. urgency must be one of: low, medium, high. summary must be one concise sentence. escalation_required must be true or false. Return only JSON and nothing else.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"={{ $json.body.message }}\"\n    }\n  ],\n  \"temperature\": 0\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -144,
+        -48
+      ],
+      "id": "9c350059-e1eb-4163-aed5-178adcd3d0d4",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.choices[0].message.content;\n\nconst start = raw.indexOf(\"{\");\nconst end = raw.lastIndexOf(\"}\");\n\nif (start === -1 || end === -1) {\n  throw new Error(\"No JSON object found in model output\");\n}\n\nconst jsonString = raw.slice(start, end + 1);\nconst parsed = JSON.parse(jsonString);\n\nreturn [\n  {\n    json: {\n      input_text: $item(0).$node[\"Webhook\"].json.body.message,\n      intent: parsed.intent || null,\n      sentiment: parsed.sentiment || null,\n      urgency: parsed.urgency || null,\n      summary: parsed.summary || null,\n      escalation_required: parsed.escalation_required ?? false,\n      status: \"new\"\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        64,
+        -48
+      ],
+      "id": "59a8ff33-5d45-4328-8fe8-30c0cef29833",
+      "name": "Parse AI Output"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR_SUPABASE_PROJECT.supabase.co/rest/v1/tickets",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "YOUR_SUPABASE_SECRET_KEY"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_SUPABASE_SECRET_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"input_text\": \"{{ $json.input_text }}\",\n  \"intent\": \"{{ $json.intent }}\",\n  \"sentiment\": \"{{ $json.sentiment }}\",\n  \"urgency\": \"{{ $json.urgency }}\",\n  \"summary\": \"{{ $json.summary }}\",\n  \"escalation_required\": {{ $json.escalation_required }},\n  \"status\": \"{{ $json.status }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        272,
+        -48
+      ],
+      "id": "0ab240c8-72fb-4299-bf6b-9e039e73731d",
+      "name": "Save to Supabase"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Output": {
+      "main": [
+        [
+          {
+            "node": "Save to Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "cc6e0b83-623e-44c3-91f4-02744c8946e7",
+  "meta": {
+    "instanceId": "REDACTED_N8N_INSTANCE_ID"
+  },
+  "id": "aWQSMPCQz9KrXiu3",
+  "tags": []
+}

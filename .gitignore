@@ -1,0 +1,25 @@
+# Private workflow exports
+workflow.json
+My workflow(1).json
+
+# Environment and secret files
+.env
+.env.*
+*.env
+*.local
+secrets/
+
+# Common local artifacts
+.DS_Store
+Thumbs.db
+*.log
+tmp/
+temp/
+
+# Node / n8n related
+node_modules/
+.n8n/
+
+# Editors
+.idea/
+.vscode/
